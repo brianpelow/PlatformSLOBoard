@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+
 from pydantic import BaseModel, Field
 
 
@@ -19,7 +20,7 @@ class SLOBoardConfig(BaseModel):
     port: int = Field(8000, description="API server port")
 
     @classmethod
-    def from_env(cls) -> "SLOBoardConfig":
+    def from_env(cls) -> SLOBoardConfig:
         return cls(
             dynatrace_url=os.environ.get("DYNATRACE_URL", ""),
             dynatrace_token=os.environ.get("DYNATRACE_TOKEN", ""),

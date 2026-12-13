@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+
 from sloboard.models.slo import PlatformSummary, SLODefinition
 
 
@@ -18,16 +19,24 @@ def generate_reliability_narrative(
 
     try:
         from openai import OpenAI
+
         client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key)
 
         breached = [s for s in slos if s.status == "breached"]
         critical = [s for s in slos if s.status == "critical"]
         at_risk = breached + critical
 
-        at_risk_text = "\n".join(
-            f"- {s.name} ({s.service}): {s.evaluated_percentage:.2f}% vs {s.target}% target, burn rate {s.burn_rate:.1f}x"
-            for s in at_risk[:5]
-        ) or "None"
+        at_risk_text = (
+            "\n".join(
+                (
+                    f"- {s.name} ({s.service}): {s.evaluated_percentage:.2f}% vs {s.target}% "
+                    "target, "
+                    f"burn rate {s.burn_rate:.1f}x"
+                )
+                for s in at_risk[:5]
+            )
+            or "None"
+        )
 
         prompt = f"""You are a platform engineering director writing a weekly reliability briefing for {industry} executive leadership.
 
@@ -64,7 +73,13 @@ def _fallback_narrative(
     slos: list[SLODefinition],
     industry: str,
 ) -> str:
-    status = "strong" if summary.overall_score >= 80 else "moderate" if summary.overall_score >= 60 else "at risk"
+    status = (
+        "strong"
+        if summary.overall_score >= 80
+        else "moderate"
+        if summary.overall_score >= 60
+        else "at risk"
+    )
     breached = [s for s in slos if s.status == "breached"]
     critical = [s for s in slos if s.status == "critical"]
 

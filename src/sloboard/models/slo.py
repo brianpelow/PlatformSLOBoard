@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
-from typing import Optional
 
 
 class SLODefinition(BaseModel):
@@ -57,6 +56,6 @@ class PlatformSummary(BaseModel):
     breached: int = Field(0)
     overall_score: int = Field(0, description="0-100 platform reliability score")
     active_incidents: int = Field(0)
-    narrative: Optional[str] = None
+    narrative: str | None = None
     period_days: int = Field(30)
     industry: str = "fintech"

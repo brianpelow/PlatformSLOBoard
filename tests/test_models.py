@@ -1,25 +1,36 @@
 """Tests for SLO data models."""
 
-from sloboard.models.slo import SLODefinition, ServiceReliability, PlatformSummary
+from sloboard.models.slo import PlatformSummary, ServiceReliability, SLODefinition
 
 
 def test_slo_is_healthy() -> None:
-    slo = SLODefinition(name="test", service="svc", target=99.9,
-        evaluated_percentage=99.95, error_budget_remaining=50.0,
-        burn_rate=0.5, status="healthy")
+    slo = SLODefinition(
+        name="test",
+        service="svc",
+        target=99.9,
+        evaluated_percentage=99.95,
+        error_budget_remaining=50.0,
+        burn_rate=0.5,
+        status="healthy",
+    )
     assert slo.is_healthy is True
 
 
 def test_slo_is_not_healthy() -> None:
-    slo = SLODefinition(name="test", service="svc", target=99.9,
-        evaluated_percentage=99.5, error_budget_remaining=5.0,
-        burn_rate=8.0, status="critical")
+    slo = SLODefinition(
+        name="test",
+        service="svc",
+        target=99.9,
+        evaluated_percentage=99.5,
+        error_budget_remaining=5.0,
+        burn_rate=8.0,
+        status="critical",
+    )
     assert slo.is_healthy is False
 
 
 def test_slo_budget_consumed() -> None:
-    slo = SLODefinition(name="test", service="svc",
-        error_budget_remaining=30.0, status="healthy")
+    slo = SLODefinition(name="test", service="svc", error_budget_remaining=30.0, status="healthy")
     assert slo.budget_consumed_pct == 70.0
 
 

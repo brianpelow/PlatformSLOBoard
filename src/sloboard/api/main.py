@@ -5,12 +5,15 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from sloboard.core.config import SLOBoardConfig
-from sloboard.core.engine import compute_service_reliability, compute_platform_summary, classify_slo_status
-from sloboard.core.narrator import generate_reliability_narrative
 from sloboard.collectors.dynatrace import DynatraceCollector
 from sloboard.collectors.pagerduty import PagerDutyCollector
-from sloboard.models.slo import SLODefinition, ServiceReliability, PlatformSummary
+from sloboard.core.config import SLOBoardConfig
+from sloboard.core.engine import (
+    compute_platform_summary,
+    compute_service_reliability,
+)
+from sloboard.core.narrator import generate_reliability_narrative
+from sloboard.models.slo import ServiceReliability, SLODefinition
 
 app = FastAPI(
     title="PlatformSLOBoard",
@@ -116,7 +119,9 @@ def get_error_budgets() -> dict:
 def get_summary() -> dict:
     slos = _get_slos()
     active_incidents = _get_active_incidents()
-    summary = compute_platform_summary(slos, active_incidents, config.industry, config.lookback_days)
+    summary = compute_platform_summary(
+        slos, active_incidents, config.industry, config.lookback_days
+    )
     narrative = generate_reliability_narrative(summary, slos, config.industry)
     summary.narrative = narrative
     return summary.model_dump()
@@ -124,6 +129,7 @@ def get_summary() -> dict:
 
 def run() -> None:
     import uvicorn
+
     uvicorn.run("sloboard.api.main:app", host=config.host, port=config.port, reload=False)
 
 

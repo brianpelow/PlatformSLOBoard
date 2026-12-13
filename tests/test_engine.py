@@ -1,7 +1,11 @@
 """Tests for SLO aggregation engine."""
 
-from sloboard.core.engine import compute_service_reliability, compute_platform_summary, classify_slo_status
 from sloboard.collectors.dynatrace import _mock_slos
+from sloboard.core.engine import (
+    classify_slo_status,
+    compute_platform_summary,
+    compute_service_reliability,
+)
 
 
 def test_classify_slo_healthy() -> None:

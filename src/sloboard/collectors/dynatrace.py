@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from typing import Any
+
 import httpx
+
 from sloboard.models.slo import SLODefinition
 
 
@@ -58,7 +60,9 @@ def _parse_slo(data: dict[str, Any]) -> SLODefinition:
 
     return SLODefinition(
         name=data.get("name", ""),
-        service=data.get("filter", "").split("entityId(")[1].rstrip(")") if "entityId(" in data.get("filter", "") else "unknown",
+        service=data.get("filter", "").split("entityId(")[1].rstrip(")")
+        if "entityId(" in data.get("filter", "")
+        else "unknown",
         target=target,
         evaluated_percentage=round(evaluated, 4),
         error_budget_remaining=round(budget, 2),
@@ -69,22 +73,58 @@ def _parse_slo(data: dict[str, Any]) -> SLODefinition:
 
 def _mock_slos() -> list[SLODefinition]:
     return [
-        SLODefinition(name="Payments API Availability", service="payments-service",
-            target=99.9, evaluated_percentage=99.94, error_budget_remaining=42.0,
-            burn_rate=0.8, status="healthy"),
-        SLODefinition(name="Payments API Latency P99", service="payments-service",
-            target=99.5, evaluated_percentage=99.51, error_budget_remaining=18.0,
-            burn_rate=2.1, status="warning"),
-        SLODefinition(name="FX Rate Service Availability", service="fx-rate-service",
-            target=99.9, evaluated_percentage=99.71, error_budget_remaining=8.0,
-            burn_rate=3.8, status="critical"),
-        SLODefinition(name="Trading Engine Throughput", service="trading-engine",
-            target=99.0, evaluated_percentage=99.12, error_budget_remaining=55.0,
-            burn_rate=0.5, status="healthy"),
-        SLODefinition(name="Audit Service Availability", service="audit-service",
-            target=99.99, evaluated_percentage=99.98, error_budget_remaining=25.0,
-            burn_rate=1.2, status="healthy"),
-        SLODefinition(name="Auth Service Latency P95", service="auth-service",
-            target=99.5, evaluated_percentage=98.90, error_budget_remaining=0.0,
-            burn_rate=12.5, status="breached"),
+        SLODefinition(
+            name="Payments API Availability",
+            service="payments-service",
+            target=99.9,
+            evaluated_percentage=99.94,
+            error_budget_remaining=42.0,
+            burn_rate=0.8,
+            status="healthy",
+        ),
+        SLODefinition(
+            name="Payments API Latency P99",
+            service="payments-service",
+            target=99.5,
+            evaluated_percentage=99.51,
+            error_budget_remaining=18.0,
+            burn_rate=2.1,
+            status="warning",
+        ),
+        SLODefinition(
+            name="FX Rate Service Availability",
+            service="fx-rate-service",
+            target=99.9,
+            evaluated_percentage=99.71,
+            error_budget_remaining=8.0,
+            burn_rate=3.8,
+            status="critical",
+        ),
+        SLODefinition(
+            name="Trading Engine Throughput",
+            service="trading-engine",
+            target=99.0,
+            evaluated_percentage=99.12,
+            error_budget_remaining=55.0,
+            burn_rate=0.5,
+            status="healthy",
+        ),
+        SLODefinition(
+            name="Audit Service Availability",
+            service="audit-service",
+            target=99.99,
+            evaluated_percentage=99.98,
+            error_budget_remaining=25.0,
+            burn_rate=1.2,
+            status="healthy",
+        ),
+        SLODefinition(
+            name="Auth Service Latency P95",
+            service="auth-service",
+            target=99.5,
+            evaluated_percentage=98.90,
+            error_budget_remaining=0.0,
+            burn_rate=12.5,
+            status="breached",
+        ),
     ]
