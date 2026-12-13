@@ -31,7 +31,7 @@ manufacturing where SLO compliance is a contractual and regulatory obligation.
 ## Quick start
 
 ```bash
-pip install PlatformSLOBoard
+pip install git+https://github.com/brianpelow/PlatformSLOBoard
 
 export DYNATRACE_URL=https://your-env.live.dynatrace.com
 export DYNATRACE_TOKEN=your_token
