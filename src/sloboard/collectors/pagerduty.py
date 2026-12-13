@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC
 from typing import Any
+
 import httpx
 
 
@@ -29,6 +31,7 @@ class IncidentSummary:
             return 0.0
         try:
             from datetime import datetime
+
             fmt = "%Y-%m-%dT%H:%M:%SZ"
             created = datetime.strptime(self.created_at, fmt)
             resolved = datetime.strptime(self.resolved_at, fmt)
@@ -57,13 +60,20 @@ class PagerDutyCollector:
         if not self.token:
             return _mock_incidents()
         try:
-            from datetime import datetime, timedelta, timezone
-            since = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            from datetime import datetime, timedelta
+
+            since = (datetime.now(UTC) - timedelta(days=lookback_days)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
             with httpx.Client(timeout=self.timeout) as client:
                 response = client.get(
                     f"{self.BASE_URL}/incidents",
                     headers=self._headers(),
-                    params={"since": since, "limit": 50, "statuses[]": ["triggered", "acknowledged", "resolved"]},
+                    params={
+                        "since": since,
+                        "limit": 50,
+                        "statuses[]": ["triggered", "acknowledged", "resolved"],
+                    },
                 )
                 response.raise_for_status()
                 return [_parse_incident(i) for i in response.json().get("incidents", [])]
@@ -90,13 +100,31 @@ def _parse_incident(data: dict[str, Any]) -> IncidentSummary:
 
 def _mock_incidents() -> list[IncidentSummary]:
     return [
-        IncidentSummary(id="INC001", title="Auth service latency spike",
-            service="auth-service", status="resolved", severity="high",
-            created_at="2026-04-10T14:00:00Z", resolved_at="2026-04-10T15:45:00Z"),
-        IncidentSummary(id="INC002", title="FX rate feed degraded",
-            service="fx-rate-service", status="resolved", severity="medium",
-            created_at="2026-04-09T08:00:00Z", resolved_at="2026-04-09T09:30:00Z"),
-        IncidentSummary(id="INC003", title="Payment processing slow",
-            service="payments-service", status="triggered", severity="high",
-            created_at="2026-04-12T01:00:00Z", resolved_at=""),
+        IncidentSummary(
+            id="INC001",
+            title="Auth service latency spike",
+            service="auth-service",
+            status="resolved",
+            severity="high",
+            created_at="2026-04-10T14:00:00Z",
+            resolved_at="2026-04-10T15:45:00Z",
+        ),
+        IncidentSummary(
+            id="INC002",
+            title="FX rate feed degraded",
+            service="fx-rate-service",
+            status="resolved",
+            severity="medium",
+            created_at="2026-04-09T08:00:00Z",
+            resolved_at="2026-04-09T09:30:00Z",
+        ),
+        IncidentSummary(
+            id="INC003",
+            title="Payment processing slow",
+            service="payments-service",
+            status="triggered",
+            severity="high",
+            created_at="2026-04-12T01:00:00Z",
+            resolved_at="",
+        ),
     ]

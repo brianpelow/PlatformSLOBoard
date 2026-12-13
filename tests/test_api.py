@@ -1,6 +1,7 @@
 """Tests for PlatformSLOBoard FastAPI endpoints."""
 
 from fastapi.testclient import TestClient
+
 from sloboard.api.main import app
 
 client = TestClient(app)

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from sloboard.models.slo import SLODefinition, ServiceReliability, PlatformSummary
-
+from sloboard.models.slo import PlatformSummary, ServiceReliability, SLODefinition
 
 STATUS_SCORES = {"healthy": 100, "warning": 70, "critical": 40, "breached": 0}
 
