@@ -49,7 +49,7 @@ Use language appropriate for a CTO or CFO audience in a regulated {industry} env
 Be specific, concise, and action-oriented. Reference compliance implications where relevant."""
 
         message = client.chat.completions.create(
-            model="meta-llama/llama-3.1-8b-instruct:free",
+            model="openrouter/free",
             max_tokens=500,
             messages=[{"role": "user", "content": prompt}],
         )
