@@ -13,7 +13,7 @@ def generate_reliability_narrative(
     industry: str = "fintech",
 ) -> str:
     """Generate an executive reliability narrative using Claude."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
+    api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
         return _fallback_narrative(summary, slos, industry)
 
@@ -62,7 +62,9 @@ Be specific, concise, and action-oriented. Reference compliance implications whe
             max_tokens=500,
             messages=[{"role": "user", "content": prompt}],
         )
-        return message.choices[0].message.content
+        return message.choices[0].message.content or _fallback_narrative(
+            summary, slos, industry
+        )
 
     except Exception:
         return _fallback_narrative(summary, slos, industry)

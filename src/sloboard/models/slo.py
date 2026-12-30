@@ -14,7 +14,7 @@ class SLODefinition(BaseModel):
     evaluated_percentage: float = Field(0.0, description="Current performance")
     error_budget_remaining: float = Field(0.0, description="Remaining error budget percent")
     burn_rate: float = Field(0.0, description="Current burn rate multiplier")
-    status: str = Field("healthy", description="healthy/warning/critical/breached")
+    status: str = Field("healthy", description="healthy/warning/critical/breached/unknown")
     period_days: int = Field(30)
 
     @property

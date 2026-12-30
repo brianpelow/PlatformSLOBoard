@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+
+from sloboard.collectors import CollectorError
 
 
 @dataclass
@@ -30,14 +32,11 @@ class IncidentSummary:
         if not self.resolved_at or not self.created_at:
             return 0.0
         try:
-            from datetime import datetime
-
-            fmt = "%Y-%m-%dT%H:%M:%SZ"
-            created = datetime.strptime(self.created_at, fmt)
-            resolved = datetime.strptime(self.resolved_at, fmt)
-            return round((resolved - created).total_seconds() / 3600, 2)
-        except Exception:
+            created = datetime.fromisoformat(self.created_at)
+            resolved = datetime.fromisoformat(self.resolved_at)
+        except ValueError:
             return 0.0
+        return round((resolved - created).total_seconds() / 3600, 2)
 
 
 class PagerDutyCollector:
@@ -45,45 +44,54 @@ class PagerDutyCollector:
 
     BASE_URL = "https://api.pagerduty.com"
 
-    def __init__(self, token: str, timeout: int = 30) -> None:
+    def __init__(
+        self, token: str, timeout: int = 30, transport: httpx.BaseTransport | None = None
+    ) -> None:
         self.token = token
         self.timeout = timeout
+        self.transport = transport
 
-    def _headers(self) -> dict[str, str]:
-        return {
+    @property
+    def source(self) -> str:
+        return "pagerduty" if self.token else "sample"
+
+    def _fetch(self, params: dict[str, Any]) -> list[IncidentSummary]:
+        headers = {
             "Authorization": f"Token token={self.token}",
             "Accept": "application/vnd.pagerduty+json;version=2",
         }
+        found: list[IncidentSummary] = []
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                for page in range(20):
+                    response = client.get(
+                        f"{self.BASE_URL}/incidents",
+                        headers=headers,
+                        params={**params, "limit": 100, "offset": page * 100},
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    found += [_parse_incident(i) for i in data.get("incidents", [])]
+                    if not data.get("more"):
+                        break
+        except (httpx.HTTPError, ValueError) as exc:
+            raise CollectorError(f"PagerDuty could not be read: {exc}") from exc
+        return found
 
     def get_incidents(self, lookback_days: int = 30) -> list[IncidentSummary]:
-        """Fetch recent incidents."""
+        """Retrieve incidents created in the lookback window."""
         if not self.token:
             return _mock_incidents()
-        try:
-            from datetime import datetime, timedelta
-
-            since = (datetime.now(UTC) - timedelta(days=lookback_days)).strftime(
-                "%Y-%m-%dT%H:%M:%SZ"
-            )
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.BASE_URL}/incidents",
-                    headers=self._headers(),
-                    params={
-                        "since": since,
-                        "limit": 50,
-                        "statuses[]": ["triggered", "acknowledged", "resolved"],
-                    },
-                )
-                response.raise_for_status()
-                return [_parse_incident(i) for i in response.json().get("incidents", [])]
-        except Exception:
-            return _mock_incidents()
+        since = datetime.now(UTC) - timedelta(days=lookback_days)
+        return self._fetch({"since": since.strftime("%Y-%m-%dT%H:%M:%SZ")})
 
     def get_active_count(self) -> int:
-        """Get count of currently active incidents."""
-        incidents = self.get_incidents(lookback_days=1)
-        return sum(1 for i in incidents if not i.is_resolved)
+        """Count every open incident, however long it has been open."""
+        if not self.token:
+            return sum(1 for i in _mock_incidents() if not i.is_resolved)
+        return len(
+            self._fetch({"statuses[]": ["triggered", "acknowledged"], "date_range": "all"})
+        )
 
 
 def _parse_incident(data: dict[str, Any]) -> IncidentSummary:
@@ -92,7 +100,7 @@ def _parse_incident(data: dict[str, Any]) -> IncidentSummary:
         title=data.get("title", ""),
         service=data.get("service", {}).get("summary", ""),
         status=data.get("status", ""),
-        severity=data.get("severity", "unknown"),
+        severity=(data.get("priority") or {}).get("summary") or data.get("urgency", "unknown"),
         created_at=data.get("created_at", ""),
         resolved_at=data.get("resolved_at") or "",
     )
