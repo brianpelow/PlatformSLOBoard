@@ -87,7 +87,7 @@ def classify_slo_status(
     burn_rate: float,
 ) -> str:
     """Classify SLO health status from raw metrics."""
-    if evaluated_pct < target * 0.99:
+    if evaluated_pct < target:
         return "breached"
     elif burn_rate >= 10 or budget_remaining <= 2:
         return "critical"

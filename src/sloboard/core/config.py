@@ -16,7 +16,7 @@ class SLOBoardConfig(BaseModel):
     openrouter_api_key: str = Field("", description="OpenRouter API key")
     industry: str = Field("fintech", description="Industry context")
     lookback_days: int = Field(30, description="Days of history to analyse")
-    host: str = Field("0.0.0.0", description="API server host")
+    host: str = Field("127.0.0.1", description="API server host")
     port: int = Field(8000, description="API server port")
 
     @classmethod
@@ -27,6 +27,7 @@ class SLOBoardConfig(BaseModel):
             pagerduty_token=os.environ.get("PAGERDUTY_TOKEN", ""),
             openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", ""),
             industry=os.environ.get("SLO_INDUSTRY", "fintech"),
+            host=os.environ.get("SLO_HOST", "127.0.0.1"),
         )
 
     @property

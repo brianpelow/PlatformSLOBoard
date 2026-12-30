@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from sloboard.collectors import CollectorError
 from sloboard.collectors.dynatrace import DynatraceCollector
 from sloboard.collectors.pagerduty import PagerDutyCollector
 from sloboard.core.config import SLOBoardConfig
@@ -24,6 +26,12 @@ app = FastAPI(
 config = SLOBoardConfig.from_env()
 
 
+@app.exception_handler(CollectorError)
+def collector_failed(request: Request, exc: CollectorError) -> JSONResponse:
+    """A source that cannot be read is an error, not a reason to show sample data."""
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
 class HealthResponse(BaseModel):
     status: str
     version: str
@@ -36,6 +44,10 @@ def _get_slos() -> list[SLODefinition]:
         token=config.dynatrace_token,
     )
     return collector.get_slos()
+
+
+def _slo_source() -> str:
+    return "dynatrace" if config.has_dynatrace else "sample"
 
 
 def _get_active_incidents() -> int:
@@ -52,6 +64,7 @@ def health_check() -> HealthResponse:
 def list_slos() -> dict:
     slos = _get_slos()
     return {
+        "source": _slo_source(),
         "count": len(slos),
         "slos": [s.model_dump() for s in slos],
         "summary": {
@@ -98,6 +111,7 @@ def get_service_reliability(name: str) -> ServiceReliability:
 def get_error_budgets() -> dict:
     slos = _get_slos()
     return {
+        "source": _slo_source(),
         "period_days": config.lookback_days,
         "budgets": [
             {
@@ -124,7 +138,7 @@ def get_summary() -> dict:
     )
     narrative = generate_reliability_narrative(summary, slos, config.industry)
     summary.narrative = narrative
-    return summary.model_dump()
+    return {"source": _slo_source(), **summary.model_dump()}
 
 
 def run() -> None:

@@ -2,70 +2,88 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
 
+from sloboard.collectors import CollectorError
+from sloboard.core.engine import classify_slo_status
 from sloboard.models.slo import SLODefinition
 
 
 class DynatraceCollector:
-    """Collects SLO data from Dynatrace API v2."""
+    """Collects evaluated SLOs from the Dynatrace Environment API v2."""
 
-    def __init__(self, base_url: str, token: str, timeout: int = 30) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        timeout: int = 30,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
+        self.transport = transport
+
+    @property
+    def source(self) -> str:
+        return "dynatrace" if self.token and self.base_url else "sample"
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Api-Token {self.token}", "Content-Type": "application/json"}
+        return {"Authorization": f"Api-Token {self.token}", "Accept": "application/json"}
 
     def get_slos(self) -> list[SLODefinition]:
-        """Fetch all SLOs from Dynatrace."""
-        if not self.token:
+        """Retrieve all SLOs, evaluated."""
+        if self.source == "sample":
             return _mock_slos()
+        # Without evaluate=true Dynatrace returns -1 for every calculated value.
+        # Evaluated pages hold at most 25 SLOs.
+        params: dict[str, Any] = {"evaluate": "true", "pageSize": 25}
+        slos: list[SLODefinition] = []
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.base_url}/api/v2/slo",
-                    headers=self._headers(),
-                    params={"pageSize": 50},
-                )
-                response.raise_for_status()
-                data = response.json()
-                return [_parse_slo(s) for s in data.get("slo", [])]
-        except Exception:
-            return _mock_slos()
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                while True:
+                    response = client.get(
+                        f"{self.base_url}/api/v2/slo", headers=self._headers(), params=params
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    slos += [_parse_slo(s) for s in data.get("slo", [])]
+                    if not data.get("nextPageKey"):
+                        return slos
+                    params = {"nextPageKey": data["nextPageKey"]}
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise CollectorError(f"Dynatrace could not be read: {exc}") from exc
 
     def get_slo_by_name(self, name: str) -> SLODefinition | None:
-        """Fetch a specific SLO by name."""
-        slos = self.get_slos()
-        return next((s for s in slos if s.name.lower() == name.lower()), None)
+        """Get a single SLO by name."""
+        return next((s for s in self.get_slos() if s.name.lower() == name.lower()), None)
+
+
+_ENTITY = re.compile(r'entityName\.?\w*\(\s*"?([^")]+)|entityId\(\s*"?([^")]+)')
 
 
 def _parse_slo(data: dict[str, Any]) -> SLODefinition:
-    evaluated = float(data.get("evaluatedPercentage", 0))
+    evaluated = float(data.get("evaluatedPercentage", -1))
     target = float(data.get("target", 99.9))
-    budget = float(data.get("errorBudgetRemaining", 0))
-    burn = float(data.get("burnRateValue", 0))
-
-    if evaluated >= target and budget > 20:
-        status = "healthy"
-    elif evaluated >= target and budget > 5:
-        status = "warning"
-    elif evaluated >= target * 0.99:
-        status = "critical"
-    else:
-        status = "breached"
-
+    # errorBudget is in percentage points above the target. Convert it to the
+    # share of the whole budget (100 - target) that is left.
+    allowance = 100.0 - target
+    remaining = float(data.get("errorBudget", 0)) / allowance * 100 if allowance > 0 else 0.0
+    remaining = max(0.0, min(100.0, remaining))
+    burn = float((data.get("errorBudgetBurnRate") or {}).get("burnRateValue") or 0)
+    status = (
+        "unknown" if evaluated < 0 else classify_slo_status(evaluated, target, remaining, burn)
+    )
+    entity = _ENTITY.search(data.get("filter", ""))
     return SLODefinition(
         name=data.get("name", ""),
-        service=data.get("filter", "").split("entityId(")[1].rstrip(")")
-        if "entityId(" in data.get("filter", "")
-        else "unknown",
+        service=(entity.group(1) or entity.group(2)) if entity else "unknown",
         target=target,
         evaluated_percentage=round(evaluated, 4),
-        error_budget_remaining=round(budget, 2),
+        error_budget_remaining=round(remaining, 2),
         burn_rate=round(burn, 2),
         status=status,
     )
@@ -77,7 +95,7 @@ def _mock_slos() -> list[SLODefinition]:
             name="Payments API Availability",
             service="payments-service",
             target=99.9,
-            evaluated_percentage=99.94,
+            evaluated_percentage=99.942,
             error_budget_remaining=42.0,
             burn_rate=0.8,
             status="healthy",
@@ -86,7 +104,7 @@ def _mock_slos() -> list[SLODefinition]:
             name="Payments API Latency P99",
             service="payments-service",
             target=99.5,
-            evaluated_percentage=99.51,
+            evaluated_percentage=99.59,
             error_budget_remaining=18.0,
             burn_rate=2.1,
             status="warning",
@@ -95,8 +113,8 @@ def _mock_slos() -> list[SLODefinition]:
             name="FX Rate Service Availability",
             service="fx-rate-service",
             target=99.9,
-            evaluated_percentage=99.71,
-            error_budget_remaining=8.0,
+            evaluated_percentage=99.902,
+            error_budget_remaining=2.0,
             burn_rate=3.8,
             status="critical",
         ),
@@ -104,7 +122,7 @@ def _mock_slos() -> list[SLODefinition]:
             name="Trading Engine Throughput",
             service="trading-engine",
             target=99.0,
-            evaluated_percentage=99.12,
+            evaluated_percentage=99.55,
             error_budget_remaining=55.0,
             burn_rate=0.5,
             status="healthy",
@@ -113,9 +131,9 @@ def _mock_slos() -> list[SLODefinition]:
             name="Audit Service Availability",
             service="audit-service",
             target=99.99,
-            evaluated_percentage=99.98,
-            error_budget_remaining=25.0,
-            burn_rate=1.2,
+            evaluated_percentage=99.993,
+            error_budget_remaining=30.0,
+            burn_rate=0.7,
             status="healthy",
         ),
         SLODefinition(

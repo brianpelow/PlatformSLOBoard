@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -20,7 +20,8 @@ def snapshot_slo_status() -> None:
     slos = _mock_slos()
     summary = compute_platform_summary(slos, active_incidents=1, industry="fintech")
     snapshot = {
-        "generated_at": datetime.utcnow().isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
+        "source": "sample",
         "date": date.today().isoformat(),
         "overall_score": summary.overall_score,
         "total_slos": summary.total_slos,
